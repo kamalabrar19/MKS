@@ -7,13 +7,13 @@ export function localRequest(req){
   if(req.headers['sec-fetch-site']==='cross-site')return false;
   return true;
 }
-export function createSummaryMiddleware({apiKey,fetchImpl}={}){
+export function createSummaryMiddleware({apiKey,fetchImpl,requestAllowed=localRequest}={}){
   let busy=false,lastStarted=0;
   return async (req,res,next)=>{
     if(req.url?.split('?')[0]!=='/api/summary')return next();
     res.setHeader('Content-Type','application/json; charset=utf-8');res.setHeader('Cache-Control','no-store');
     const send=(status,data)=>{res.statusCode=status;res.end(JSON.stringify(data));};
-    if(!localRequest(req))return send(403,{error:'Endpoint hanya menerima permintaan dari aplikasi lokal ini.'});
+    if(!requestAllowed(req))return send(403,{error:'Permintaan tidak berasal dari aplikasi yang diizinkan.'});
     if(req.method!=='POST'){res.setHeader('Allow','POST');return send(405,{error:'Gunakan POST.'});}
     if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))return send(415,{error:'Gunakan data JSON.'});
     if(busy||Date.now()-lastStarted<10000)return send(429,{error:'Tunggu beberapa detik sebelum membuat ringkasan berikutnya.'});
