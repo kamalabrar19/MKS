@@ -1,5 +1,5 @@
 {
-  "name": "ruang-angka",
+  "name": "numerology-pythagoras-mks",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -11,6 +11,8 @@
     "start": "node server/production.js"
   },
   "dependencies": {
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

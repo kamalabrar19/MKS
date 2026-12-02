@@ -36,7 +36,7 @@ export function productionHandler(env,fetchImpl){
    let info=await stat(file).catch(()=>null);
    if(info?.isDirectory()){file=resolve(file,'index.html');info=await stat(file).catch(()=>null);}
    if(!info?.isFile()){res.statusCode=404;return res.end('Not found');}
-   const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.ico':'image/x-icon','.woff2':'font/woff2'};
+    const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.ico':'image/x-icon','.woff2':'font/woff2','.ttf':'font/ttf'};
    res.setHeader('Content-Type',mime[extname(file)]||'application/octet-stream');
    if(req.method==='HEAD')return res.end();
    const stream=createReadStream(file);stream.on('error',()=>res.destroy());stream.pipe(res);

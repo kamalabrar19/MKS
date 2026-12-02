@@ -3,6 +3,11 @@ import assert from 'node:assert/strict';
 import {Readable} from 'node:stream';
 import {profile} from '../src/numerology.js';
 import {summaryPayload} from '../src/ai-data.js';
+import {composition,createReading,readingPayload,essenceYear} from '../src/report-data.js';
+import {buildPDF} from '../src/download-report.js';
+import {readFileSync} from 'node:fs';
+import {faces} from '../src/pdf-fonts.js';
+import {comparingGrid,sharedNumbers,valueColor} from '../src/comparing-grid.js';
 import {buildSummaryContext,generateSummary,MODEL} from '../server/summary.js';
 import {createSummaryMiddleware,localRequest} from '../server/middleware.js';
 
@@ -69,22 +74,75 @@ test('Gemini streaming handles split network chunks and emits text before comple
  return {ok:true,body:new ReadableStream({start(c){c.enqueue(bytes.slice(0,27));c.enqueue(bytes.slice(27));c.close()}})};
  }});assert.deepEqual(deltas,['Halo ','diri.']);assert.equal(result.text,'Halo diri.');
 });
-test('Printable report includes all input fields, cycles and feedback with escaped text',async()=>{
- const {reportHTML}=await import('../src/export-report.js');
- const html=reportHTML({...p,nameParts:['Adam','Leo','Jayo']},{text:'<script>test</script>',model:'test',generatedAt:'2026-11-27'});
- for(const field of ['Nama Depan','Nama Tengah','Nama Akhir','Adam','Leo','Jayo','Personal Year','Pinnacle','Summary'])assert.ok(html.includes(field));
- assert.ok(html.includes('&lt;script&gt;'));assert.ok(!html.includes('<script>'));
+const sample={parts:['Adam','Leo','Jayo'],date:'2001-02-01'};
+const fonts=Object.fromEntries(Object.keys(faces).map(face=>[face,readFileSync(new URL(`../public/fonts/poppins/Poppins-${face}.ttf`,import.meta.url),'base64')]));
+function containsText(pdf,output,text) {
+  return Object.values(faces).some(style=>{
+    const font=pdf.getFont('Poppins',style);
+    const glyphs=[...text].map(c=>font.metadata.characterToGlyph(c.codePointAt(0)).toString(16).padStart(4,'0')).join('');
+    return output.includes(glyphs);
+  });
+}
+test('Downloaded reports include identities, narrative and only selected cycles',()=>{
+ for(const mode of ['personal','group','company']){
+   const r=createReading(mode,mode==='group'?Array(6).fill(sample):[sample],true,2026);
+   const pdf=buildPDF({...r,summary:'Ringkasan uji.'},fonts),doc=pdf.output();
+   assert.ok(doc.startsWith('%PDF-'));
+   assert.equal((doc.match(/\/FontFile2\b/g)||[]).length,4);
+   assert.doesNotMatch(doc,/\/BaseFont \/(Helvetica|Times|Courier)/);
+   for(const text of ['Nama Belakang','Adam','Leo','Jayo','Personal Year','Essence Year','Pinnacle','Summary','Ringkasan uji.'])assert.ok(containsText(pdf,doc,text),text);
+   const noAddon=buildPDF({...r,addon:false},fonts);
+   assert.ok(!containsText(noAddon,noAddon.output(),'Essence Year'));
+   const input=readingPayload(r);
+   assert.ok(!JSON.stringify(input).includes('Adam'));
+   assert.ok(buildSummaryContext(input));
+ }
 });
 
 test('Provider capacity error is identified without exposing raw error payload',async()=>{
  await assert.rejects(generateSummary(payload,{apiKey:'test',fetchImpl:async()=>({ok:false,status:503,json:async()=>({error:{status:'UNAVAILABLE',message:'secret key do not expose'}})})}),e=>e.message.includes('HTTP 503 (UNAVAILABLE)')&&!e.message.includes('secret key'));
 });
 
-test('PDF chart uses readable donut, internal percentages and explicit component mapping',async()=>{
- const {lifeCoreGraphic,reportHTML}=await import('../src/export-report.js');
- const graphic=lifeCoreGraphic({...p,core:[6,13,0,1]});
- for(const text of ['viewBox="0 0 320 320"','Life Path','Ability','Motivation','Birthdate','13/4','Tidak tersedia','40%','30%','20%','10%','#23594b','#a64b31','#65716a','#806321'])assert.ok(graphic.includes(text),text);
- assert.equal((graphic.match(/<path /g)||[]).length,4);
- const html=reportHTML(p,{text:'Feedback contoh',model:'test',generatedAt:'2026-11-27'});
- assert.ok(html.includes('print-color-adjust:exact'));assert.ok(html.includes('class="report-core"'));assert.ok(html.includes('Feedback contoh'));
+test('Couple PDF keeps both charts on one overview page, before comparison and summary',()=>{
+ const r=createReading('group',[sample,{parts:['Rina','',''],date:'1992-05-11'}],false,2026);
+ const pdf=buildPDF(r,fonts);
+ const pages=pdf.internal.pages.slice(1).map(page=>page.join('\n'));
+ assert.ok(containsText(pdf,pages[0],'Orang 1: Adam'));
+ assert.ok(containsText(pdf,pages[0],'Orang 2: Rina'));
+ assert.ok(containsText(pdf,pages[1],'Perbandingan pasangan'));
+ assert.ok(containsText(pdf,pages.at(-1),'Summary'));
+});
+test('Chart weights stay fixed, including profiles without vowels',()=>{
+ const r=createReading('personal',[{parts:['Rhythm','',''],date:sample.date}],false,2026);
+ const items=composition(r.people[0]);
+ assert.equal(items[2].value,'Tidak tersedia');
+ assert.equal(items.reduce((s,v)=>s+v.weight,0),100);
+ assert.deepEqual(items.map(v=>v.weight),[40,30,20,10]);
+ assert.deepEqual(items.map(v=>v.weight),composition(p).map(v=>v.weight));
+ const pdf=buildPDF(r,fonts),doc=pdf.output();
+ for(const v of items)assert.ok(containsText(pdf,doc,`${v.weight}%`));
+});
+test('Comparing sheet uses base colors, booklet percentages and plain Notes',()=>{
+ assert.equal(valueColor('16/7-'),'#00D4FF');
+ assert.equal(valueColor('2+'),'#FF7A00');
+ assert.equal(valueColor('10/1'),'#FF1E27');
+ const rows=comparingGrid([p,p]);
+ assert.deepEqual(rows.flat().filter(c=>c.kind==='section').map(c=>c.text),['Life Core','Notes','Six Indicators']);
+ assert.ok(rows[1][2].text.includes(`${composition(p)[0].weight}%`));
+ assert.ok(rows.flat().filter(c=>c.kind==='note').every(c=>!c.color));
+});
+test('Duplicates and badge counts use distinct participants, including across PDF batches',()=>{
+ const first={...p,core:[16,7,7,7],basic:[7,7,7,7],missing:[],indicators:p.indicators.map(v=>({...v,number:0}))};
+ const other={...first,core:[1,1,1,1],basic:[1,1,1,1]};
+ const people=[first,other,other,other,{...other,core:[7,1,1,1],basic:[7,1,1,1]}];
+ const analysis=sharedNumbers(people);
+ assert.deepEqual(sharedNumbers([first,other]).matches,[]);
+ assert.equal(new Map(analysis.matches).get(7),5);
+ const cells=comparingGrid([first],analysis).flat().filter(c=>c.kind==='value');
+ assert.deepEqual(cells.map(c=>c.matched),[true,false,false,false]);
+ assert.equal(composition(first)[0].color,cells[0].color);
+});
+test('Essence transits start at birth and repeat independently per name part',()=>{
+ const person={dob:'2000-01-01',nameParts:['AB','','C']};
+ assert.deepEqual([1999,2000,2001,2002,2003].map(year=>essenceYear({...person,year})),[null,4,5,5,4]);
 });

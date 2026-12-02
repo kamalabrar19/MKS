@@ -1,6 +1,7 @@
 import {readFile} from 'node:fs/promises';
 import {base,display,weights,coreLabels,masters,karmics} from '../src/numerology.js';
 import {meanings,yearTitles,yearPrompts} from '../src/content.js';
+import {comparisonFields} from '../src/report-data.js';
 
 export const MODEL='gemini-3.1-flash-lite';
 export class SummaryError extends Error {
@@ -12,6 +13,20 @@ function numbers(value,length,max=33){
   return [...value];
 }
 export function buildSummaryContext(input){
+  if(input?.mode==='group'){
+    if(Object.keys(input).some(k=>!['mode','size','columns'].includes(k))||!Number.isSafeInteger(input.size)||input.size<2||!Array.isArray(input.columns)||input.columns.length!==comparisonFields.length)throw new SummaryError('Data kelompok tidak valid.');
+    const columns=input.columns.map((column,i)=>{
+      if(!column||typeof column!=='object'||Array.isArray(column)||Object.entries(column).some(([k,n])=>!validNumbers.has(+k)||+k===0||String(+k)!==k||!Number.isSafeInteger(n)||n<1||n>input.size))throw new SummaryError('Distribusi kelompok tidak valid.');
+      return [comparisonFields[i][0],column];
+    });
+    return {mode:'group',jumlahAnggota:input.size,frekuensiAngka:Object.fromEntries(columns)};
+  }
+  if(input?.mode==='company'||input?.mode==='personal'){
+    if(Object.keys(input).some(k=>!['mode','addon','profile'].includes(k))||typeof input.addon!=='boolean'||input.profile?.mode)throw new SummaryError('Data laporan tidak valid.');
+    const context=buildSummaryContext(input.profile);
+    if(!input.addon){delete context.personalYear;delete context.phases;delete context.cycles;}
+    return {...context,mode:input.mode};
+  }
   if(!input||typeof input!=='object'||Object.keys(input).some(k=>!['core','indicators','present','cycles','year','personalYear'].includes(k)))throw new SummaryError('Hanya hasil angka tanpa identitas yang dapat diringkas.');
   const core=numbers(input.core,4),indicators=numbers(input.indicators,4),present=numbers(input.present,null,9),cycles=numbers(input.cycles,3,9);
   if(core.some((n,i)=>n===0&&i!==2)||cycles.includes(0)||present.includes(0)||!present.length||new Set(present).size!==present.length||!Number.isInteger(input.year)||input.year<1000||input.year>9999||!Number.isInteger(input.personalYear)||input.personalYear<1||input.personalYear>9)throw new SummaryError('Data profil belum lengkap. Hitung ulang profil terlebih dahulu.');
@@ -47,8 +62,8 @@ export function buildSummaryContext(input){
 }
 export async function generateSummary(input,{apiKey,fetchImpl=fetch,onDelta,signal}={}){
   const full=buildSummaryContext(input);
-  const {source,methodNotes,...data}=full;
-  const context={...data,rules:'Bobot bukan akurasi. Angka serumpun digabung. Master 11=komunikasi,22=membangun,33=mengajar. Karmic 19=ego,13=keteraturan,14=impuls,16=hubungan. Strong khusus menggantikan tafsir tunggal. Indikator positif berarti rumpun hadir di Life Core. Karmic Lesson Moderat=hadir di Life Core; Ganas=tidak hadir. Gunakan usia dan angka yang diberikan tanpa mengubahnya.'};
+  const {source,methodNotes,vocation,...data}=full;
+  const context={...data,rules:'Master 11=komunikasi,22=membangun,33=mengajar. Karmic 19=ego,13=keteraturan,14=impuls,16=hubungan. Strong khusus menggantikan tafsir tunggal. Indikator positif berarti rumpun hadir di Life Core. Bobot bukan akurasi.'};
   if(!apiKey)throw new SummaryError('Kunci Gemini belum diatur di .env.local. Isi GEMINI_API_KEY lalu jalankan ulang aplikasi.',503);
   let instruction;
   try{instruction=await readFile(new URL('../prompt_rules.txt',import.meta.url),'utf8');}

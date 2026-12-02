@@ -7,7 +7,7 @@ Aplikasi React + Vite untuk eksplorasi numerologi Pythagoras berdasarkan booklet
 Gunakan Node.js 18 atau lebih baru (Node.js 22 LTS dianjurkan).
 
 ```powershell
-cd D:\MKS\ruang-angka
+cd "D:\MKS\numerology pythagoras MKS"
 npm install
 npm run dev
 ```
@@ -21,7 +21,7 @@ Buka URL lokal dari Vite. Build produksi: `npm run build`. Pratinjau build: `npm
 - Personality, Attitude, Growth, Maturity, angka hadir dan Karmic Lesson.
 - Life Cycle, empat Pinnacle dan Challenge, Personal Year yang dapat dipilih.
 - Perbandingan pasangan per posisi dan matriks harmoni 9×9 dari booklet.
-- Panduan, transparansi perhitungan, dan cetak hasil lewat browser.
+- Mode personal, kelompok dinamis, perusahaan; arsip klien di IndexedDB per browser dan origin, serta unduhan PDF dengan grafik vektor.
 
 ## Ringkasan AI internal
 
@@ -29,24 +29,24 @@ Website ini hanya untuk penggunaan lokal/internal, tidak dipublikasikan. Server 
 
 Kunci Gemini disimpan di `.env.local` sebagai `GEMINI_API_KEY`. Jika menyiapkan instalasi baru, salin `.env.example` menjadi `.env.local`, isi kunci, lalu mulai ulang server. Jangan memakai awalan `VITE_` untuk kunci. File rahasia diabaikan Git dan tidak masuk bundle browser.
 
-Hitung profil, kemudian tekan **Ringkas dengan AI** pada tab Profil diri. Model yang dipakai: `gemini-3.1-flash-lite`, melalui `generateContent`. Endpoint `/api/summary` tersedia pada `npm run dev` maupun `npm run preview`; membuka `dist/index.html` langsung tidak menjalankan backend AI.
+Menjalankan analisis langsung memulai streaming model `gemini-3.1-flash-lite`. Endpoint `/api/summary` tersedia pada `npm run dev` maupun `npm run preview`; membuka `dist/index.html` langsung tidak menjalankan backend AI.
 
-Perhitungan tetap deterministik di browser; AI hanya menjelaskan hasil numerik. Payload ke Gemini tidak memuat nama, tanggal lahir, atau susunan huruf nama. Konteks berisi ringkasan metode dan tema yang bersumber dari booklet, bukan keseluruhan PDF. Gemini dapat keliru; angka hasil aplikasi tetap menjadi acuan. Ringkasan tidak disimpan ke disk atau database dan hilang saat profil ditutup/diganti.
+Perhitungan tetap deterministik di browser; AI hanya menjelaskan hasil numerik. Payload tidak memuat nama, tanggal lahir, atau susunan huruf nama. Untuk kelompok, aplikasi mengirim frekuensi angka per posisi dalam satu permintaan. Laporan dan ringkasan selesai tersimpan di browser yang digunakan; membersihkan data situs menghapus arsip tersebut.
 
 Gunakan proyek Google AI Studio **Free tier**, tanpa billing berbayar. Ketersediaan model dan kuota gratis ditentukan Google. Tidak ada parameter API yang memaksa suatu panggilan menjadi gratis bila proyek sudah berada di tier berbayar. Aplikasi tidak mengaktifkan billing, tidak melakukan retry otomatis, dan tidak berpindah model saat kuota habis. Pada Free tier, konten dapat digunakan Google untuk meningkatkan produknya. Lihat https://ai.google.dev/gemini-api/docs/pricing.
 
 Jika koneksi gagal, perhitungan lokal tetap tersedia dan panel AI menampilkan pesan kesalahan. Error 429 berarti batas kuota/permintaan; 401/403 berarti kunci/izin proyek perlu diperiksa. Jangan membagikan `.env.local`.
 
-Numerologi merupakan interpretasi simbolik, bukan asesmen ilmiah atau prediksi. Panduan aplikasi mencatat keputusan metode untuk contoh booklet yang tidak konsisten. Essence Year belum termasuk dalam cakupan aplikasi.
+Numerologi merupakan interpretasi simbolik, bukan asesmen ilmiah atau prediksi. Add-on Essence Year menggunakan transit huruf setiap bagian nama pada ulang tahun dalam tahun analisis; konvensi tambahan ini belum diverifikasi terhadap booklet.
 
 
 ## Pembaruan alur otomatis
 
-Nama diisi dalam tiga field (depan wajib; tengah dan akhir opsional). Perhitungan sinkron tetap menggunakan nama lengkap gabungan per kata. Setelah hasil tampil, ringkasan Gemini otomatis dimulai dengan streaming NDJSON dari endpoint lokal; tidak ada identitas yang dikirim. Permintaan aktif tetap berjalan saat berpindah tab dan hasil disimpan sementara dalam memori halaman. Prompt dipersingkat menjadi 200–300 kata dengan keluaran dibatasi; waktu jaringan dan waktu respons penyedia tetap berlaku.
+Nama diisi dalam tiga field (depan wajib; tengah dan belakang opsional). Perhitungan sinkron tetap menggunakan nama lengkap gabungan per kata. Bobot Life Core tetap: Life Path 40%, Ability 30%, Motivation 20%, Birthdate 10%. Angka dan warna setiap komponen mengikuti hasil profil.
 
-Tombol Export PDF tampil setelah ringkasan lengkap selesai. Dialog cetak menyediakan Simpan sebagai PDF, dengan laporan A4 terpisah berisi tiga bagian nama, tanggal lahir, tahun analisis, Life Core, indikator, Strong Number, Karmic Lesson, siklus, Pinnacle/Challenge, konversi nama dan teks AI. Tidak perlu mencetak tab satu per satu. Animasi menghormati preferensi reduced motion.
+Unduh PDF tersedia segera setelah perhitungan. PDF menggunakan narasi berbasis hasil ketika AI belum selesai atau tidak tersedia. Add-on siklus disertakan hanya jika dipilih.
 
-Model dipatok ke gemini-3.1-flash-lite sesuai integrasi yang sudah dipakai pengguna. thinkingLevel=minimal meminimalkan thinking untuk ringkasan ini. Batas keluaran 1536 token; streaming tetap aktif. Akses model dan kuota tetap mengikuti proyek Google.
+Model memakai `thinkingLevel=minimal` dan batas 768 token. Akses model dan kuota tetap mengikuti proyek Google.
 
 Verifikasi langsung: model 2.5 menolak pengguna baru (404); 3.8 mengembalikan 503. Model 3.1 Flash-Lite berhasil menghasilkan teks dengan kunci proyek ini.
 
